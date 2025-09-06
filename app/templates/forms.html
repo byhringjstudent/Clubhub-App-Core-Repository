@@ -1,0 +1,106 @@
+{# app/templates/forms.html #}
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Event Forms</h2>
+
+  {% if events and events|length > 0 %}
+    <div class="cards">
+      {% for ev in events %}
+        <article class="card">
+          <header class="card-hd">
+            <!-- Event title IS the link to the Google Form -->
+            <a class="card-title" href="{{ ev.form_url }}" target="_blank" rel="noopener">
+              {{ ev.title }}
+            </a>
+          </header>
+
+          <div class="card-body">
+            {% if ev.start %}
+              <div class="kv"><span class="k">Starts</span><span class="v">{{ ev.start }}</span></div>
+            {% endif %}
+            {% if ev.end %}
+              <div class="kv"><span class="k">Ends</span><span class="v">{{ ev.end }}</span></div>
+            {% endif %}
+            {% if ev.location %}
+              <div class="kv"><span class="k">Location</span><span class="v">{{ ev.location }}</span></div>
+            {% endif %}
+          </div>
+
+          <footer class="card-ft">
+            <a class="btn" href="{{ ev.form_url }}" target="_blank" rel="noopener">Open Form</a>
+            <button class="btn outline copy-link" data-url="{{ ev.form_url }}">Copy form link</button>
+          </footer>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">
+      No upcoming events were found. You can still use the general form:
+      <a class="btn" href="{{ google_form_base }}" target="_blank" rel="noopener">Open General Form</a>
+    </p>
+  {% endif %}
+{% endblock %}
+
+{% block extra_head %}
+  <style>
+    /* Grid of tiles */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .card {
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      padding: 14px;
+      min-height: 200px;
+    }
+    .card-hd { margin-bottom: 8px; }
+    /* Title: cursive + black, as requested */
+    .card-title {
+      font-family: cursive;
+      color: #000 !important;
+      font-weight: 700;
+      font-size: 1.1rem;
+      text-decoration: none;
+    }
+    .card-title:hover { text-decoration: underline; }
+
+    .card-body { flex: 1; }
+    .kv { display: grid; grid-template-columns: 88px 1fr; gap: 8px; margin: 6px 0; }
+    .k { color: #6b7280; }
+    .v { color: #111827; }
+
+    .card-ft { display: flex; gap: 8px; margin-top: 10px; }
+    .btn { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid #2c3e50; background: #3b82f6; color: #fff; text-decoration: none; cursor: pointer; }
+    .btn:hover { filter: brightness(0.95); }
+    .btn.outline { background: transparent; color: #2c3e50; border-color: #98a2b3; }
+    .btn.outline:hover { background: #eef2ff; }
+    .muted { color: #6b7280; }
+  </style>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script>
+    // Copy-to-clipboard for "Copy form link" buttons
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('.copy-link');
+      if (!btn) return;
+      const url = btn.getAttribute('data-url');
+      try {
+        await navigator.clipboard.writeText(url);
+        const old = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => { btn.textContent = old; }, 900);
+      } catch (_err) {
+        alert('Could not copy link');
+      }
+    });
+  </script>
+{% endblock %}

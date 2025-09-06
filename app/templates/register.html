@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Register</h2>
+<form method="post" class="form">
+  <label>Club* 
+    <select name="club" required>
+      <option value="">-- choose --</option>
+      <option>CS Club</option>
+      <option>PyClubs COD</option>
+    </select>
+  </label>
+  <label>First Name* <input name="first_name" required></label>
+  <label>Last Name* <input name="last_name" required></label>
+  <label>Email* <input name="email" type="email" required></label>
+  <label>Phone <input name="phone"></label>
+  <label>Institution/Organization <input name="institution"></label>
+  <label>Role
+    <select name="role">
+      <option>Student</option>
+      <option>Faculty</option>
+      <option>Community</option>
+      <option>Other</option>
+    </select>
+  </label>
+  <button class="btn" type="submit">Submit</button>
+</form>
+{% endblock %}

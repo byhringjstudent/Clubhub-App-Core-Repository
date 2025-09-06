@@ -1,0 +1,199 @@
+{# app/templates/events.html #}
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Events</h2>
+
+  <div class="events-layout">
+    <!-- LEFT: Calendar -->
+    <section class="calendar-wrap">
+      <div id="calendar"></div>
+      <p id="calWarning" class="muted" hidden>
+        Could not load events from Google Calendar. You can still use the signup links on the right.
+      </p>
+    </section>
+
+    <!-- RIGHT: Quick Signup Links -->
+    <aside class="event-list">
+      <h3 class="qs-heading">Quick Signup Links</h3>
+      {% if events and events|length > 0 %}
+        <ul class="events-ul">
+          {% for ev in events %}
+            <li class="event-item">
+              <div class="event-title"><strong>{{ ev.summary }}</strong></div>
+              <div class="event-meta">
+                <span class="event-date">{{ ev.start }}</span>
+                {% if ev.location %}<span class="dot">&middot;</span><span class="event-loc">{{ ev.location }}</span>{% endif %}
+              </div>
+              <div class="event-actions">
+                <a class="btn" href="{{ ev.register_url }}" target="_blank" rel="noopener">Register</a>
+                <button
+                  type="button"
+                  class="btn outline rsvp-launch"
+                  data-event-id="{{ ev.id }}"
+                  data-event-title="{{ ev.summary }}"
+                >RSVP</button>
+              </div>
+            </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">
+          No upcoming events found. You can still register
+          <a href="{{ url_for('main.go_form_query', title='General Event') }}" target="_blank" rel="noopener">here</a>.
+        </p>
+      {% endif %}
+    </aside>
+  </div>
+
+  <!-- RSVP Modal -->
+  <dialog id="rsvpDialog">
+    <form id="rsvpForm" method="dialog" onsubmit="return false;">
+      <h3 id="rsvpTitle">RSVP</h3>
+      <input type="hidden" id="google_event_id">
+      <input type="hidden" id="event_title">
+      <label>First name <input id="first_name" required></label>
+      <label>Last name <input id="last_name" required></label>
+      <label>Email <input id="email" type="email" required></label>
+      <label>Club
+        <select id="club">
+          <option value="CS Club">CS Club</option>
+          <option value="PyClubs COD">PyClubs COD</option>
+        </select>
+      </label>
+      <menu class="dialog-actions">
+        <a id="openFormBtn" class="btn outline" href="#" target="_blank" rel="noopener">Open Registration Form</a>
+        <button type="button" id="cancelBtn" class="btn outline">Cancel</button>
+        <button type="submit" id="submitBtn" class="btn">Submit RSVP</button>
+      </menu>
+      <p id="rsvpMsg" class="muted"></p>
+    </form>
+  </dialog>
+{% endblock %}
+
+{% block extra_head %}
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.css">
+  <style>
+    /* Layout */
+    .events-layout { display: grid; grid-template-columns: 1fr 380px; gap: 24px; align-items: start; }
+    .calendar-wrap { min-width: 0; }
+    .event-list { background: #f7f7f9; padding: 14px; border: 1px solid #e3e3e8; border-radius: 10px; }
+
+    /* Cursive + black for requested elements */
+    .qs-heading { font-family: cursive; color: #000 !important; font-weight: 700; margin: 4px 0 12px; }
+    .event-title, .event-title strong { font-family: cursive; color: #000 !important; font-weight: 700; }
+
+    /* List styles */
+    .events-ul { list-style: none; padding: 0; margin: 0; max-height: 70vh; overflow: auto; }
+    .event-item { padding: 10px 8px; border-bottom: 1px solid #e9e9ef; }
+    .event-item:last-child { border-bottom: none; }
+    .event-meta { color: #666; font-size: 0.92rem; margin: 4px 0 10px; }
+    .dot { padding: 0 6px; }
+    .event-actions { display: flex; gap: 8px; }
+
+    /* Buttons */
+    .btn { display: inline-block; padding: 6px 12px; border-radius: 8px; border: 1px solid #2c3e50; background: #3b82f6; color: #fff; text-decoration: none; cursor: pointer; }
+    .btn:hover { filter: brightness(0.95); }
+    .btn.outline { background: transparent; color: #2c3e50; border-color: #98a2b3; }
+    .btn.outline:hover { background: #eef2ff; }
+
+    /* Dialog */
+    dialog::backdrop { background: rgba(0,0,0,0.35); }
+    dialog { border: none; border-radius: 12px; padding: 16px; width: 420px; max-width: 95vw; }
+    #rsvpForm label { display: block; margin: 10px 0; }
+    #rsvpForm input, #rsvpForm select { width: 100%; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 8px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 0; }
+    .muted { color: #666; }
+
+    /* Calendar */
+    #calendar { background: #0f172a0a; padding: 8px; border-radius: 8px; }
+    #calWarning { margin-top: 10px; }
+    @media (max-width: 900px) {
+      .events-layout { grid-template-columns: 1fr; }
+      .events-ul { max-height: none; }
+    }
+  </style>
+{% endblock %}
+
+{% block extra_scripts %}
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.15/index.global.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', function () {
+    // URLs from Flask (blueprint-aware)
+    const apiEventsUrl   = '{{ url_for("main.api_events") }}';
+    const rsvpPostUrl    = '{{ url_for("main.rsvp_json") }}';
+    const goFormQueryUrl = '{{ url_for("main.go_form_query") }}';
+
+    // Calendar setup
+    const calendarEl = document.getElementById('calendar');
+    const calWarning = document.getElementById('calWarning');
+    const calendar = new FullCalendar.Calendar(calendarEl, {
+      initialView: 'dayGridMonth',
+      headerToolbar: {
+        left: 'prev,next today',
+        center: 'title',
+        right: 'dayGridMonth,timeGridWeek,listWeek'
+      },
+      events: {
+        url: apiEventsUrl,
+        failure: () => { calWarning.hidden = false; }
+      },
+      eventClick: function(info) {
+        openRsvp(info.event.id, info.event.title || 'Event');
+      }
+    });
+    calendar.render();
+
+    // Helper to open RSVP dialog with prefilled IDs/titles
+    function openRsvp(id, title) {
+      const dlg = document.getElementById('rsvpDialog');
+      document.getElementById('google_event_id').value = id;
+      document.getElementById('event_title').value = title;
+      document.getElementById('rsvpTitle').textContent = 'RSVP: ' + title;
+      document.getElementById('rsvpMsg').textContent = '';
+      document.getElementById('openFormBtn').href = goFormQueryUrl + '?title=' + encodeURIComponent(title);
+      dlg.showModal();
+    }
+
+    // Wire up "RSVP" buttons in the right-hand list
+    document.querySelectorAll('.rsvp-launch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        openRsvp(btn.getAttribute('data-event-id') || '',
+                 btn.getAttribute('data-event-title') || 'Event');
+      });
+    });
+
+    // Dialog controls
+    const dlg = document.getElementById('rsvpDialog');
+    document.getElementById('cancelBtn').addEventListener('click', () => dlg.close());
+
+    // Submit RSVP
+    const form = document.getElementById('rsvpForm');
+    form.addEventListener('submit', async () => {
+      const payload = {
+        event_id: document.getElementById('google_event_id').value,
+        google_event_id: document.getElementById('google_event_id').value,
+        event_title: document.getElementById('event_title').value,
+        first_name: document.getElementById('first_name').value,
+        last_name: document.getElementById('last_name').value,
+        email: document.getElementById('email').value,
+        club: document.getElementById('club').value
+      };
+      try {
+        const res = await axios.post(rsvpPostUrl, payload);
+        if (res.data && res.data.ok) {
+          document.getElementById('rsvpMsg').textContent = 'RSVP received!';
+          setTimeout(() => { dlg.close(); form.reset(); }, 700);
+        } else {
+          document.getElementById('rsvpMsg').textContent =
+            (res.data && res.data.error) || 'Something went wrong.';
+        }
+      } catch (err) {
+        document.getElementById('rsvpMsg').textContent = 'Error submitting RSVP.';
+      }
+    });
+  });
+  </script>
+{% endblock %}
+

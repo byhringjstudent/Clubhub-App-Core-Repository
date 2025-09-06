@@ -1,0 +1,12 @@
+<!-- app/templates/success.html -->
+{% extends "base.html" %}
+
+{% block content %}
+  <h2>Thanks, {{ name }}!</h2>
+  <p>Your registration for <strong>{{ club }}</strong> was received.</p>
+
+  <p style="margin-top: 1rem;">
+    <a class="btn" href="{{ url_for('main.events') }}">See Events</a>
+    <a class="btn outline" href="{{ url_for('main.index') }}">Home</a>
+  </p>
+{% endblock %}

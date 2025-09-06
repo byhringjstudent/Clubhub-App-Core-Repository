@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+
+{% block content %}
+  <section class="hero">
+    <h1>Welcome to ClubHub</h1>
+    <p>Join a club, view upcoming events, or fill out event forms below.</p>
+    <div class="cta">
+      <a class="btn" href="{{ url_for('main.register') }}">Register</a>
+      <a class="btn outline" href="{{ url_for('main.events') }}">View Events</a>
+      <a class="btn outline" href="{{ url_for('main.event_forms') }}">Event Forms</a>
+    </div>
+  </section>
+{% endblock %}
+
