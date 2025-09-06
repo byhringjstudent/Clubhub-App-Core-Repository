@@ -41,3 +41,4 @@ python app.py
 - Implement `/checkin/<event_id>` route to mark `RSVP.status = "checked_in"` for the current user.
 - Add Google OAuth for students (cod.edu) for seamless identity.
 - Add admin dashboard (authentication required) to view tallies and export CSV.
+"# Clubhub-App-Core-Repository" 
